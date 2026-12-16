@@ -75,6 +75,11 @@ td.num,th.num{text-align:right}
 .banner{background:rgba(146,64,14,.18);border:1px solid #92400E;color:#FDE68A;border-radius:12px;padding:12px 14px;font-size:14px;margin-bottom:16px}
 .banner.err{background:rgba(127,29,29,.25);border-color:#7F1D1D;color:var(--bad)}
 .skel{color:var(--dim)}
+.fstep{margin:0 0 10px}.fstep .ft{display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:4px}.fstep .ft b{font-variant-numeric:tabular-nums}.fstep .ft span{color:var(--sub)}
+.fbar{height:10px;border-radius:5px;background:var(--card2);overflow:hidden}.fbar span{display:block;height:100%;background:var(--teal);border-radius:5px}
+.plat{border-top:1px solid var(--line);padding:10px 0}.plat:first-child{border-top:0;padding-top:0}.plat h3{font-size:14px;margin:0 0 6px;display:flex;align-items:center;gap:8px}
+.plat .pg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:12px;color:var(--sub)}.plat .pg b{display:block;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.st.off{color:var(--sub);background:rgba(100,116,139,.2)}.st.paused{color:var(--sub);background:rgba(100,116,139,.2)}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -89,8 +94,8 @@ td.num,th.num{text-align:right}
     <button class="btn" id="out" type="button">Sign out</button>
   </div>
   <nav class="tabs" id="tabs" aria-label="Sections" hidden>
-    <a href="#overview" aria-current="page">Users &amp; revenue</a>
-    <a href="#traffic" class="soon">Traffic &amp; ads</a>
+    <a href="#overview" data-view="overview" aria-current="page">Users &amp; revenue</a>
+    <a href="#traffic" data-view="traffic">Traffic &amp; ads</a>
     <a href="#comps" class="soon">Comp review</a>
     <a href="#studio" class="soon">Studio &amp; waitlists</a>
   </nav>
@@ -107,6 +112,7 @@ td.num,th.num{text-align:right}
   <div id="app" hidden>
     <div class="banner" id="banner" hidden></div>
 
+    <div id="view-overview">
     <div class="kpis" id="kpis"></div>
 
     <div class="grid">
@@ -140,12 +146,47 @@ td.num,th.num{text-align:right}
         <div class="tblwrap"><table><thead><tr><th>When</th><th class="hide-sm">Account</th><th>Product</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody id="recent"></tbody></table></div>
       </section>
 
-      <section class="card s6 soonbox" id="traffic"><span class="tag">Next</span><h2>Traffic &amp; ads</h2>
-        <ul><li>Visitors, top sources and pages (Google Analytics)</li><li>Sign-in → purchase funnel</li><li>Ad spend from Meta and Google Ads, cost per install and per sale</li></ul></section>
       <section class="card s6 soonbox" id="comps"><span class="tag">Next</span><h2>Comp review</h2>
         <ul><li>Agreed names to approve or reject</li><li>Split or out-of-range comps to confirm or fix</li><li>Blocked contributors</li></ul></section>
-      <section class="card s12 soonbox" id="studio"><span class="tag">Next</span><h2>Studio &amp; waitlists</h2>
+      <section class="card s6 soonbox" id="studio"><span class="tag">Next</span><h2>Studio &amp; waitlists</h2>
         <ul><li id="wlLine">Studio and Apex waitlist signups</li><li>Studio testing status</li></ul></section>
+    </div>
+    </div>
+
+    <div id="view-traffic" hidden>
+    <div class="banner" id="tBanner" hidden></div>
+    <div class="kpis" id="tKpis"></div>
+    <div class="grid">
+      <section class="card s7" aria-labelledby="h-vis">
+        <h2 id="h-vis">Visitors</h2><p class="cs">Last 30 days, by day (Google Analytics)</p>
+        <svg class="chart" id="visChart" role="img" aria-label="Visitors per day"></svg>
+      </section>
+      <section class="card s5" aria-labelledby="h-fun">
+        <h2 id="h-fun">Funnel</h2><p class="cs">Last 30 days · each step as a share of the one before</p>
+        <div id="funnel"></div>
+      </section>
+      <section class="card s7" aria-labelledby="h-spend">
+        <h2 id="h-spend">Ad spend</h2><p class="cs">Last 30 days, by day</p>
+        <svg class="chart" id="spendChart" role="img" aria-label="Ad spend per day"></svg>
+        <div class="legend"><span><i style="background:#60A5FA"></i>Meta</span><span><i style="background:#FBBF24"></i>Google Ads</span></div>
+      </section>
+      <section class="card s5" aria-labelledby="h-plat">
+        <h2 id="h-plat">Platforms</h2><p class="cs">Last 30 days</p>
+        <div id="platforms"></div>
+      </section>
+      <section class="card s6" aria-labelledby="h-src">
+        <h2 id="h-src">Top sources</h2><p class="cs">Last 30 days · visitors</p>
+        <div class="tblwrap"><table><thead><tr><th>Source / medium</th><th class="num">Visitors</th><th class="num">Sessions</th></tr></thead><tbody id="sources"></tbody></table></div>
+      </section>
+      <section class="card s6" aria-labelledby="h-pages">
+        <h2 id="h-pages">Top pages</h2><p class="cs">Last 30 days · views</p>
+        <div class="tblwrap"><table><thead><tr><th>Page</th><th class="num">Views</th></tr></thead><tbody id="pages"></tbody></table></div>
+      </section>
+      <section class="card s12" aria-labelledby="h-camp">
+        <h2 id="h-camp">Campaigns</h2><p class="cs">Last 30 days</p>
+        <div class="tblwrap"><table><thead><tr><th>Campaign</th><th>Platform</th><th>Status</th><th class="num">Spend</th><th class="num">Impr.</th><th class="num">Clicks</th><th class="num">CTR</th><th class="num">CPC</th></tr></thead><tbody id="camps"></tbody></table></div>
+      </section>
+    </div>
     </div>
   </div>
 </main>
@@ -188,7 +229,15 @@ $('google').onclick = async () => {
   }
 };
 $('out').onclick = () => signOut(auth);
-$('refresh').onclick = () => load(true);
+$('refresh').onclick = () => view === 'traffic' ? loadTraffic(true) : load(true);
+let view = 'overview', tLoaded = false;
+function setView() {
+  view = location.hash === '#traffic' ? 'traffic' : 'overview';
+  document.querySelectorAll('nav.tabs a[data-view]').forEach(a => a.toggleAttribute('aria-current', a.dataset.view === view));
+  $('view-overview').hidden = view !== 'overview'; $('view-traffic').hidden = view !== 'traffic';
+  if (view === 'traffic' && !tLoaded && !$('app').hidden) loadTraffic(false);
+}
+addEventListener('hashchange', setView);
 
 onAuthStateChanged(auth, async user => {
   if (!user) { $('gateText').textContent = 'Sign in with your admin account.'; $('google').hidden = false; show('gate'); return; }
@@ -201,7 +250,7 @@ onAuthStateChanged(auth, async user => {
     return;
   }
   $('mode').hidden = $('asof').hidden = $('refresh').hidden = false;
-  show('app'); load(false);
+  show('app'); load(false); setView();
 });
 
 async function load(force) {
@@ -284,7 +333,7 @@ function render(d) {
   if (w) $('wlLine').textContent = `Waitlists right now: Studio ${nf.format(w.studio || 0)}, Apex ${nf.format(w.apex || 0)}. Signups over time coming next.`;
 }
 
-let last = null; addEventListener('resize', () => { if (last) { clearTimeout(window.__rz); window.__rz = setTimeout(() => render(last), 150); } });
+let last = null, tLast = null; addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz = setTimeout(() => { if (last) render(last); if (tLast) renderTraffic(tLast); }, 150); });
 function row(l, r, cls = '') { return `<div class="row"><span class="l">${l}</span><span class="r ${cls}">${r}</span></div>`; }
 
 function bars(svg, pts, isMoney) {
@@ -306,6 +355,86 @@ function bars(svg, pts, isMoney) {
   });
   svg.innerHTML = g;
 }
+
+async function loadTraffic(force) {
+  tLoaded = true;
+  $('refresh').disabled = true; $('refresh').textContent = 'Loading…'; $('tBanner').hidden = true;
+  try { const { data } = await httpsCallable(fns, 'adminTraffic')({ force: !!force }); renderTraffic(data || {}); }
+  catch (e) {
+    const b = $('tBanner'); b.className = 'banner err'; b.hidden = false;
+    b.textContent = e.code === 'functions/not-found' || e.code === 'not-found'
+      ? 'The adminTraffic function isn’t deployed yet. Traffic and ad numbers appear here once the backend ships it.'
+      : 'Couldn’t load traffic. Try Refresh.';
+    if (!$('tKpis').children.length) $('tKpis').innerHTML = ['Visitors · 7 days','Visitors · 30 days','Add to Chrome clicks','Ad spend · 30 days','Cost per account','Cost per sale']
+      .map(k => `<div class="kpi"><div class="k">${k}</div><div class="kv skel">–</div><div class="d">&nbsp;</div></div>`).join('');
+  } finally { $('refresh').disabled = false; $('refresh').textContent = 'Refresh'; }
+}
+
+function renderTraffic(d) {
+  tLast = d;
+  const g = d.ga || {}, f = d.funnel30 || {}, a = d.ads || {}, c = d.cost || {};
+  const notes = [];
+  if (g.connected === false) notes.push('Google Analytics isn’t connected yet.');
+  const off = ['meta', 'google'].filter(k => !(a[k] || {}).connected).map(k => k === 'meta' ? 'Meta' : 'Google Ads');
+  if (off.length) notes.push(off.join(' and ') + (off.length > 1 ? ' aren’t' : ' isn’t') + ' connected yet, so spend and costs leave ' + (off.length > 1 ? 'them' : 'it') + ' out.');
+  if (notes.length) { const b = $('tBanner'); b.className = 'banner'; b.hidden = false; b.textContent = notes.join(' '); }
+  const cost = v => v == null ? '–' : money2(v);
+  const kp = [
+    ['Visitors · 7 days', nf.format(g.users7 || 0), `${nf.format(g.newUsers7 ?? 0)} new`],
+    ['Visitors · 30 days', nf.format(g.users30 || 0), `${nf.format(g.sessions30 || 0)} sessions · ${nf.format(g.views30 || 0)} views`],
+    ['Add to Chrome clicks', nf.format(f.storeClicks || 0), f.visitors ? `${pct(f.storeClicks, f.visitors)} of visitors · 30 days` : '30 days'],
+    ['Ad spend · 30 days', money(a.spend30), `${money(a.spend7)} in the last 7 days`],
+    ['Cost per account', cost(c.perAccount30), c.perStoreClick30 != null ? `${money2(c.perStoreClick30)} per Add to Chrome click` : 'Ad spend ÷ new accounts'],
+    ['Cost per sale', cost(c.perPaid30), 'Ad spend ÷ paid accounts · 30 days']
+  ];
+  $('tKpis').innerHTML = kp.map(([k, v, s]) => `<div class="kpi"><div class="k">${k}</div><div class="kv">${v}</div><div class="d">${s}</div></div>`).join('');
+
+  bars($('visChart'), (g.daily || []).map(x => ({ date: x.date, a: x.users || 0 })), false);
+  stacked($('spendChart'), (a.daily || []).map(x => ({ date: x.date, m: x.meta || 0, g: x.google || 0 })));
+
+  const steps = [['Visitors', f.visitors], ['Viewed pricing', f.pricingViews], ['Clicked Add to Chrome', f.storeClicks], ['Created an account', f.accounts], ['Started checkout', f.checkouts], ['Paid', f.paid]];
+  const top = Math.max(1, f.visitors || 0);
+  $('funnel').innerHTML = steps.map(([l, v], i) => `<div class="fstep"><div class="ft"><span>${l}</span><b>${nf.format(v || 0)}${i ? ` <span style="font-weight:500">· ${pct(v, steps[i - 1][1])}</span>` : ''}</b></div><div class="fbar"><span style="width:${Math.max(v ? 1.5 : 0, ((v || 0) / top) * 100)}%"></span></div></div>`).join('');
+
+  $('platforms').innerHTML = [['meta', 'Meta (Facebook & Instagram)', '#60A5FA'], ['google', 'Google Ads', '#FBBF24']].map(([k, n, col]) => {
+    const p = a[k] || {};
+    if (!p.connected) return `<div class="plat"><h3><i style="width:10px;height:10px;border-radius:3px;background:${col}"></i>${n} <span class="st off">not connected</span></h3><div class="cs" style="margin:0">Spend shows here once the backend connects the ${k === 'meta' ? 'Meta Marketing' : 'Google Ads'} API.</div></div>`;
+    return `<div class="plat"><h3><i style="width:10px;height:10px;border-radius:3px;background:${col}"></i>${n}</h3><div class="pg">
+      <span><b>${money2(p.spend30)}</b>spend</span><span><b>${nf.format(p.impressions30 || 0)}</b>impressions</span>
+      <span><b>${nf.format(p.clicks30 || 0)}</b>clicks</span><span><b>${p.clicks30 ? money2(p.spend30 / p.clicks30) : '–'}</b>per click</span></div></div>`;
+  }).join('');
+
+  const src = g.sources || [];
+  $('sources').innerHTML = src.length ? src.map(x => `<tr><td>${esc(x.source || '(direct)')} <span style="color:var(--dim)">/ ${esc(x.medium || '(none)')}</span></td><td class="num">${nf.format(x.users || 0)}</td><td class="num">${nf.format(x.sessions || 0)}</td></tr>`).join('') : '<tr><td colspan="3" class="empty">No data yet.</td></tr>';
+  const pgs = g.pages || [];
+  $('pages').innerHTML = pgs.length ? pgs.map(x => `<tr><td>${esc(x.path)}</td><td class="num">${nf.format(x.views || 0)}</td></tr>`).join('') : '<tr><td colspan="2" class="empty">No data yet.</td></tr>';
+  const cs = a.campaigns || [];
+  $('camps').innerHTML = cs.length ? cs.map(x => `<tr><td>${esc(x.name)}</td><td>${x.platform === 'google' ? 'Google Ads' : 'Meta'}</td><td><span class="st ${x.status === 'active' ? 'active' : 'paused'}">${esc(x.status || '')}</span></td>
+    <td class="num">${money2(x.spend30)}</td><td class="num">${nf.format(x.impressions30 || 0)}</td><td class="num">${nf.format(x.clicks30 || 0)}</td>
+    <td class="num">${x.impressions30 ? ((x.clicks30 / x.impressions30) * 100).toFixed(2) + '%' : '–'}</td><td class="num">${x.clicks30 ? money2(x.spend30 / x.clicks30) : '–'}</td></tr>`).join('')
+    : '<tr><td colspan="8" class="empty">No campaigns yet.</td></tr>';
+}
+function pct(a, b) { return b ? ((100 * (a || 0)) / b).toFixed((100 * (a || 0)) / b < 10 ? 1 : 0) + '%' : '–'; }
+
+function stacked(svg, pts) {
+  const W = Math.max(280, Math.round(svg.getBoundingClientRect().width) || 600), H = 170, padL = 40, padB = 20, padT = 10;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  if (!pts.length || !pts.some(p => p.m || p.g)) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">No ad spend yet</text>`; return; }
+  const max = Math.max(1, ...pts.map(p => p.m + p.g)), step = niceStep(max), top = Math.ceil(max / step) * step;
+  const iw = (W - padL - 6) / pts.length, ih = H - padB - padT, y = v => padT + ih - (v / top) * ih;
+  let out = '';
+  for (let v = 0; v <= top + 1e-9; v += step) out += `<line x1="${padL}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#1E2B47"/><text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end">${short$(v)}</text>`;
+  const every = Math.max(1, Math.ceil(pts.length / Math.max(2, Math.floor(W / 70))));
+  pts.forEach((p, i) => {
+    const x = padL + 3 + i * iw, bw = Math.max(2, iw * .7), tip = esc(`${p.date}: Meta ${money2(p.m)}, Google ${money2(p.g)}`);
+    if (p.m) out += `<rect x="${x}" y="${y(p.m)}" width="${bw}" height="${y(0) - y(p.m)}" fill="#60A5FA"><title>${tip}</title></rect>`;
+    if (p.g) out += `<rect x="${x}" y="${y(p.m + p.g)}" width="${bw}" height="${y(p.m) - y(p.m + p.g)}" fill="#FBBF24"><title>${tip}</title></rect>`;
+    const lastI = i === pts.length - 1;
+    if ((i % every === 0 && pts.length - 1 - i >= every / 2) || lastI) out += `<text x="${lastI ? x + bw : x + bw / 2}" y="${H - 5}" text-anchor="${lastI ? 'end' : 'middle'}">${esc(fmtDay(p.date))}</text>`;
+  });
+  svg.innerHTML = out;
+}
+
 function niceStep(max) { const raw = max / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
 function short$(c) { const d = c / 100; return d >= 1000 ? '$' + (d / 1000).toFixed(d >= 10000 ? 0 : 1) + 'k' : '$' + Math.round(d); }
 function fmtDay(s) { const [y, m, d] = String(s).split('-').map(Number); return m ? `${m}/${d}` : s; }
