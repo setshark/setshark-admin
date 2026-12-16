@@ -80,6 +80,23 @@ td.num,th.num{text-align:right}
 .plat{border-top:1px solid var(--line);padding:10px 0}.plat:first-child{border-top:0;padding-top:0}.plat h3{font-size:14px;margin:0 0 6px;display:flex;align-items:center;gap:8px}
 .plat .pg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:12px;color:var(--sub)}.plat .pg b{display:block;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
 .st.off{color:var(--sub);background:rgba(100,116,139,.2)}.st.paused{color:var(--sub);background:rgba(100,116,139,.2)}
+.tabn{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--amber);color:var(--navy);font-size:11px;font-weight:700;line-height:18px;text-align:center;margin-left:4px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--sub);font-weight:600;font-size:13px}
+.chip[aria-selected=true]{border-color:var(--teal);color:var(--ink);background:rgba(20,184,166,.12)}
+.chip b{font-variant-numeric:tabular-nums;color:var(--ink)}.chip b.z{color:var(--dim)}
+.qi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px}
+.qi .qh{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.qi .qt{font-weight:600;font-size:15px}.qi .qk{font:12px ui-monospace,Menlo,monospace;color:var(--dim);word-break:break-all;margin-top:2px}
+.qi .qm{font-size:13px;color:var(--sub);margin-top:6px}.qi .qm b{color:var(--ink);font-weight:600}
+.qi .why{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--amber);margin-bottom:4px}
+.qa{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.btn.good{border-color:#166534;color:#86EFAC}.btn.good:hover{background:rgba(22,101,52,.25)}
+.btn.bad{border-color:#7F1D1D;color:var(--bad)}.btn.bad:hover{background:rgba(127,29,29,.3)}
+.opt{display:flex;align-items:center;gap:8px;font-size:14px;padding:6px 0}.opt input{accent-color:var(--teal);width:16px;height:16px}
+.dist{width:100%;height:46px;display:block;margin-top:10px}.dist text{fill:var(--dim);font:10.5px Inter,sans-serif}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1E2B47;border:1px solid #334566;color:var(--ink);border-radius:12px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;font-size:14px;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.mini{font-size:12.5px;color:var(--sub)}.mini li{margin:2px 0}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -96,7 +113,7 @@ td.num,th.num{text-align:right}
   <nav class="tabs" id="tabs" aria-label="Sections" hidden>
     <a href="#overview" data-view="overview" aria-current="page">Users &amp; revenue</a>
     <a href="#traffic" data-view="traffic">Traffic &amp; ads</a>
-    <a href="#comps" class="soon">Comp review</a>
+    <a href="#comps" data-view="comps">Comp review <span class="tabn" id="compTabN" hidden></span></a>
     <a href="#studio" class="soon">Studio &amp; waitlists</a>
   </nav>
 </div></header>
@@ -146,11 +163,16 @@ td.num,th.num{text-align:right}
         <div class="tblwrap"><table><thead><tr><th>When</th><th class="hide-sm">Account</th><th>Product</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody id="recent"></tbody></table></div>
       </section>
 
-      <section class="card s6 soonbox" id="comps"><span class="tag">Next</span><h2>Comp review</h2>
-        <ul><li>Agreed names to approve or reject</li><li>Split or out-of-range comps to confirm or fix</li><li>Blocked contributors</li></ul></section>
-      <section class="card s6 soonbox" id="studio"><span class="tag">Next</span><h2>Studio &amp; waitlists</h2>
+      <section class="card s12 soonbox" id="studio"><span class="tag">Next</span><h2>Studio &amp; waitlists</h2>
         <ul><li id="wlLine">Studio and Apex waitlist signups</li><li>Studio testing status</li></ul></section>
     </div>
+    </div>
+
+    <div id="view-comps" hidden>
+    <div class="banner" id="cBanner" hidden></div>
+    <p class="cs" style="margin:4px 0 12px;font-size:13.5px">Suspicious comps are set aside automatically and don’t count toward prices until you decide. Everything here can be undone from History.</p>
+    <div class="chips" id="chips" role="tablist" aria-label="Review queues"></div>
+    <div id="queue" aria-live="polite"></div>
     </div>
 
     <div id="view-traffic" hidden>
@@ -229,12 +251,13 @@ $('google').onclick = async () => {
   }
 };
 $('out').onclick = () => signOut(auth);
-$('refresh').onclick = () => view === 'traffic' ? loadTraffic(true) : load(true);
-let view = 'overview', tLoaded = false;
+$('refresh').onclick = () => view === 'traffic' ? loadTraffic(true) : view === 'comps' ? loadComps(true) : load(true);
+let view = 'overview', tLoaded = false, cLoaded = false;
 function setView() {
-  view = location.hash === '#traffic' ? 'traffic' : 'overview';
+  view = location.hash === '#traffic' ? 'traffic' : location.hash === '#comps' ? 'comps' : 'overview';
   document.querySelectorAll('nav.tabs a[data-view]').forEach(a => a.toggleAttribute('aria-current', a.dataset.view === view));
-  $('view-overview').hidden = view !== 'overview'; $('view-traffic').hidden = view !== 'traffic';
+  $('view-overview').hidden = view !== 'overview'; $('view-traffic').hidden = view !== 'traffic'; $('view-comps').hidden = view !== 'comps';
+  if (view === 'comps' && !cLoaded && !$('app').hidden) loadComps(false);
   if (view === 'traffic' && !tLoaded && !$('app').hidden) loadTraffic(false);
 }
 addEventListener('hashchange', setView);
@@ -250,7 +273,7 @@ onAuthStateChanged(auth, async user => {
     return;
   }
   $('mode').hidden = $('asof').hidden = $('refresh').hidden = false;
-  show('app'); load(false); setView();
+  show('app'); load(false); setView(); if (!cLoaded) loadComps(false);
 });
 
 async function load(force) {
@@ -333,7 +356,7 @@ function render(d) {
   if (w) $('wlLine').textContent = `Waitlists right now: Studio ${nf.format(w.studio || 0)}, Apex ${nf.format(w.apex || 0)}. Signups over time coming next.`;
 }
 
-let last = null, tLast = null; addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz = setTimeout(() => { if (last) render(last); if (tLast) renderTraffic(tLast); }, 150); });
+let last = null, tLast = null; addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz = setTimeout(() => { if (last) render(last); if (tLast) renderTraffic(tLast); if (cData && !$('view-comps').hidden) document.querySelectorAll('svg.dist').forEach(drawDist); }, 150); });
 function row(l, r, cls = '') { return `<div class="row"><span class="l">${l}</span><span class="r ${cls}">${r}</span></div>`; }
 
 function bars(svg, pts, isMoney) {
@@ -433,6 +456,131 @@ function stacked(svg, pts) {
     if ((i % every === 0 && pts.length - 1 - i >= every / 2) || lastI) out += `<text x="${lastI ? x + bw : x + bw / 2}" y="${H - 5}" text-anchor="${lastI ? 'end' : 'middle'}">${esc(fmtDay(p.date))}</text>`;
   });
   svg.innerHTML = out;
+}
+
+
+// ---------- Comp review ----------
+const KINDS = [
+  ['outlier', 'Out-of-range comps'], ['contributor', 'Suspicious contributors'], ['split', 'Split prices'],
+  ['swing', 'Big price swings'], ['name', 'Names to approve'], ['conflict', 'Name conflicts'],
+  ['blocked', 'Blocked'], ['history', 'History']];
+let cData = null, cKind = null;
+async function loadComps(force) {
+  cLoaded = true; $('cBanner').hidden = true;
+  $('refresh').disabled = true; $('refresh').textContent = 'Loading…';
+  try { const { data } = await httpsCallable(fns, 'adminCompQueue')({ force: !!force }); cData = data || {}; renderComps(); }
+  catch (e) {
+    const b = $('cBanner'); b.className = 'banner err'; b.hidden = false;
+    b.textContent = e.code === 'functions/not-found' || e.code === 'not-found'
+      ? 'The adminCompQueue function isn’t deployed yet. The review queue appears here once the backend ships it.'
+      : 'Couldn’t load the review queue. Try Refresh.';
+  } finally { $('refresh').disabled = false; $('refresh').textContent = 'Refresh'; }
+}
+function renderComps() {
+  const c = cData.counts || {}, items = cData.items || [];
+  const open = ['outlier', 'contributor', 'split', 'swing', 'name', 'conflict'].reduce((n, k) => n + (c[k] || 0), 0);
+  const tn = $('compTabN'); tn.hidden = !open; tn.textContent = open;
+  if (!cKind) cKind = (KINDS.find(([k]) => k !== 'blocked' && k !== 'history' && c[k]) || KINDS[0])[0];
+  $('chips').innerHTML = KINDS.map(([k, l]) => {
+    const n = k === 'history' ? (cData.log || []).length : (c[k] || 0);
+    return `<button type="button" class="chip" role="tab" data-k="${k}" aria-selected="${k === cKind}">${l} <b class="${n ? '' : 'z'}">${nf.format(n)}</b></button>`;
+  }).join('');
+  $('chips').querySelectorAll('.chip').forEach(b => b.onclick = () => { cKind = b.dataset.k; renderComps(); });
+  const q = $('queue');
+  if (cKind === 'history') {
+    const log = cData.log || [];
+    q.innerHTML = log.length ? `<div class="card"><div class="tblwrap"><table><thead><tr><th>When</th><th>Action</th><th>On</th><th></th></tr></thead><tbody>${log.map(x => `<tr><td>${esc(when(x.at))}</td><td>${esc(x.summary || x.action)}</td><td style="white-space:normal">${esc(x.targetLabel || x.target)}</td><td class="num">${x.undoable ? `<button class="btn" data-undo="${esc(x.id)}">Undo</button>` : x.undone ? '<span class="mini">undone</span>' : ''}</td></tr>`).join('')}</tbody></table></div></div>` : '<p class="empty">No decisions yet.</p>';
+    q.querySelectorAll('[data-undo]').forEach(b => b.onclick = () => undo(b.dataset.undo, b));
+    return;
+  }
+  const list = items.filter(x => x.kind === cKind);
+  q.innerHTML = list.length ? list.map(card).join('') : `<div class="qi"><span class="mini">Nothing to review here. ${cKind === 'blocked' ? 'No one is blocked.' : 'All clear.'}</span></div>`;
+  q.querySelectorAll('[data-act]').forEach(b => b.onclick = () => act(b));
+  q.querySelectorAll('svg.dist').forEach(drawDist);
+}
+const when = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const val = (v, x) => x && x.bullion ? (v >= 0 ? '+' : '') + Number(v).toFixed(1) + ' pts' : money2(Math.round(v * 100));
+function head(x, why) {
+  return `<div class="qh"><div>${why ? `<span class="why">${esc(why)}</span>` : ''}<div class="qt">${esc(x.itemLabel || x.phrase || x.id)}</div>${x.itemKey ? `<div class="qk">${esc(x.itemKey)}</div>` : ''}</div>${x.category ? `<span class="pill">${esc(x.category)}</span>` : ''}</div>`;
+}
+const B = (x, action, label, cls = '', extra = '') => `<button type="button" class="btn ${cls}" data-act="${action}" data-kind="${esc(x.kind)}" data-id="${esc(x.id)}" ${extra}>${label}</button>`;
+const distSvg = (x, vals, opts = {}) => `<svg class="dist" data-vals="${esc(JSON.stringify(vals))}" data-mark="${opts.mark ?? ''}" data-band="${esc(JSON.stringify(opts.band || null))}" data-bull="${x.bullion ? 1 : ''}" role="img" aria-label="Spread of comp values"></svg>`;
+function card(x) {
+  const id = `qi-${x.kind}-${x.id}`.replace(/[^\w-]/g, '_');
+  let body = '';
+  if (x.kind === 'outlier') body = head(x, `${x.ratio >= 1 ? x.ratio.toFixed(1) + '× above' : (1 / x.ratio).toFixed(1) + '× below'} the agreed price · set aside`)
+    + `<div class="qm">This comp <b>${val(x.value, x)}</b> · agreed price <b>${val(x.consensus, x)}</b> (${nf.format(x.userCount || 0)} users) · ${esc(x.source || '')} · contributor <b>${esc(String(x.contributor || '').slice(0, 8))}</b> · ${esc(when(x.savedAt))}${x.contributorOutliers > 1 ? ` · <b>${x.contributorOutliers}</b> out-of-range comps from them` : ''}</div>`
+    + distSvg(x, x.values || [], { mark: x.value, band: x.band })
+    + `<div class="qa">${B(x, 'remove', 'Remove comp', 'bad')}${B(x, 'restore', 'It’s fine, count it', 'good')}${x.contributorOutliers > 1 ? B(x, 'block', 'Block this contributor', 'bad') : ''}</div>`;
+  else if (x.kind === 'contributor') body = `<div class="qh"><div><span class="why">${esc(x.reason || 'Unusual activity')}</span><div class="qt">Contributor ${esc(String(x.id).slice(0, 8))}</div><div class="qk">anonymous ID · first seen ${esc(when(x.firstSeen))}</div></div></div>`
+    + `<div class="qm"><b>${nf.format(x.comps30 || 0)}</b> comps in 30 days · <b>${nf.format(x.outliers30 || 0)}</b> out of range (${pct(x.outliers30, x.comps30)}) · <b>${nf.format(x.items30 || 0)}</b> items · hit the daily cap <b>${nf.format(x.capHits7 || 0)}</b>× this week</div>`
+    + (x.examples && x.examples.length ? `<ul class="mini">${x.examples.map(e => `<li>${esc(e.itemLabel)}: ${val(e.value, e)} vs agreed ${val(e.consensus, e)}</li>`).join('')}</ul>` : '')
+    + `<div class="qa">${B(x, 'block', 'Block and remove their comps', 'bad')}${B(x, 'block-keep', 'Block, keep past comps')}${B(x, 'dismiss', 'Looks fine', 'good')}</div>`;
+  else if (x.kind === 'split') body = head(x, 'Two groups disagree · no price shown')
+    + `<div class="qm">${(x.groups || []).map((g, i) => `Group ${'AB'[i] || i + 1}: <b>${val(g.value, x)}</b> (${nf.format(g.users)} users)`).join(' · ')}. Often two different products sharing one key.</div>`
+    + distSvg(x, x.values || [], { band: null })
+    + `<div class="qa">${(x.groups || []).map((g, i) => B(x, 'pick', `Use group ${'AB'[i] || i + 1} (${val(g.value, x)})`, '', `data-choice="${i}"`)).join('')}${B(x, 'dismiss', 'Leave split')}</div>`;
+  else if (x.kind === 'swing') body = head(x, `${x.changePct > 0 ? '+' : ''}${Math.round(x.changePct)}% in 7 days`)
+    + `<div class="qm">Was <b>${val(x.before, x)}</b> · now <b>${val(x.after, x)}</b> · ${nf.format(x.newComps7 || 0)} new comps from ${nf.format(x.newUsers7 || 0)} users this week</div>`
+    + distSvg(x, x.values || [], { mark: x.after })
+    + `<div class="qa">${B(x, 'dismiss', 'Looks right', 'good')}${B(x, 'rollback', 'Set aside this week’s comps', 'bad')}</div>`;
+  else if (x.kind === 'name') body = `<div class="qh"><div><span class="why">${nf.format(x.userCount || 0)} of ${nf.format(x.totalUsers || 0)} users agree</span><div class="qt">“${esc(x.phrase)}”</div><div class="qm">means <b>${esc(x.itemLabel || x.itemKey)}</b></div><div class="qk">${esc(x.itemKey || '')}</div></div></div>`
+    + `<div class="qa">${B(x, 'approve', 'Approve', 'good')}${B(x, 'reject', 'Reject', 'bad')}</div>`;
+  else if (x.kind === 'conflict') body = `<div class="qh"><div><span class="why">Users disagree</span><div class="qt">“${esc(x.phrase)}”</div></div></div>`
+    + `<div style="margin-top:6px">${(x.candidates || []).map((c, i) => `<label class="opt"><input type="radio" name="c-${esc(x.id)}" value="${i}" ${i ? '' : 'checked'}> ${esc(c.itemLabel || c.itemKey)} <span class="mini">· ${nf.format(c.votes)} users</span></label>`).join('')}</div>`
+    + `<div class="qa">${B(x, 'approve-choice', 'Approve selected', 'good')}${B(x, 'reject', 'Reject all', 'bad')}</div>`;
+  else if (x.kind === 'blocked') body = `<div class="qh"><div><div class="qt">Contributor ${esc(String(x.id).slice(0, 8))}</div><div class="qm">Blocked ${esc(when(x.blockedAt))}${x.reason ? ' · ' + esc(x.reason) : ''} · ${nf.format(x.comps || 0)} comps set aside</div></div></div>`
+    + `<div class="qa">${B(x, 'unblock', 'Unblock')}</div>`;
+  return `<div class="qi" id="${id}">${body}</div>`;
+}
+async function act(btn) {
+  const { kind, id, act: action } = btn.dataset;
+  const payload = { kind, id, action };
+  if (btn.dataset.choice != null) payload.choice = Number(btn.dataset.choice);
+  if (action === 'approve-choice') { const r = document.querySelector(`input[name="c-${CSS.escape(id)}"]:checked`); payload.action = 'approve'; payload.choice = r ? Number(r.value) : 0; }
+  const card = btn.closest('.qi'); card.querySelectorAll('button').forEach(b => b.disabled = true);
+  try {
+    const { data } = await httpsCallable(fns, 'adminReview')(payload);
+    cData.items = (cData.items || []).filter(x => !(x.kind === kind && x.id === id));
+    if (cData.counts) cData.counts[kind] = Math.max(0, (cData.counts[kind] || 1) - 1);
+    if (data && data.log) (cData.log = cData.log || []).unshift(data.log);
+    if (action === 'block' || action === 'block-keep') cData.counts.blocked = (cData.counts.blocked || 0) + 1;
+    renderComps(); toast(btn.textContent.trim() + ' · done', data && data.log && data.log.id);
+  } catch (e) {
+    card.querySelectorAll('button').forEach(b => b.disabled = false);
+    toast('That didn’t save. Try again.');
+  }
+}
+async function undo(logId, btn) {
+  if (btn) btn.disabled = true;
+  try { await httpsCallable(fns, 'adminUndo')({ logId }); toast('Undone'); await loadComps(true); }
+  catch { if (btn) btn.disabled = false; toast('Couldn’t undo that.'); }
+}
+function toast(msg, logId) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status');
+  t.innerHTML = `<span>${esc(msg)}</span>${logId ? '<button class="btn" type="button">Undo</button>' : ''}`;
+  if (logId) t.querySelector('button').onclick = () => { t.remove(); undo(logId); };
+  document.body.appendChild(t); setTimeout(() => t.remove(), 7000);
+}
+function drawDist(svg) {
+  const vals = JSON.parse(svg.dataset.vals || '[]'), band = JSON.parse(svg.dataset.band || 'null'), mark = svg.dataset.mark === '' ? null : Number(svg.dataset.mark), bull = !!svg.dataset.bull;
+  const W = Math.max(260, Math.round(svg.getBoundingClientRect().width) || 600), H = 46;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const all = vals.concat(mark != null ? [mark] : [], band || []);
+  if (!all.length) { svg.innerHTML = ''; return; }
+  const useLog = !bull && Math.min(...all) > 0;
+  const f = v => useLog ? Math.log(v) : v;
+  let lo = Math.min(...all.map(f)), hi = Math.max(...all.map(f)); if (hi - lo < 1e-6) { lo -= 1; hi += 1; }
+  const pad = 14, x = v => pad + ((f(v) - lo) / (hi - lo)) * (W - 2 * pad);
+  let g = `<line x1="${pad}" x2="${W - pad}" y1="22" y2="22" stroke="#1E2B47" stroke-width="2"/>`;
+  if (band) g += `<rect x="${x(band[0])}" y="12" width="${Math.max(2, x(band[1]) - x(band[0]))}" height="20" rx="4" fill="rgba(20,184,166,.18)" stroke="#14B8A6" stroke-opacity=".5"/>`;
+  vals.forEach(v => g += `<circle cx="${x(v)}" cy="22" r="4" fill="#94A3B8" fill-opacity=".75"/>`);
+  if (mark != null) g += `<circle cx="${x(mark)}" cy="22" r="6" fill="#FBBF24" stroke="#0A1222" stroke-width="2"/>`;
+  const fmt = v => bull ? v.toFixed(1) : '$' + (v >= 100 ? Math.round(v) : v.toFixed(2));
+  const mn = Math.min(...all), mx = Math.max(...all);
+  g += `<text x="${pad}" y="44">${fmt(mn)}</text><text x="${W - pad}" y="44" text-anchor="end">${fmt(mx)}</text>`;
+  svg.innerHTML = g;
 }
 
 function niceStep(max) { const raw = max / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
