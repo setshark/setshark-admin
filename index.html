@@ -114,7 +114,7 @@ td.num,th.num{text-align:right}
     <a href="#overview" data-view="overview" aria-current="page">Users &amp; revenue</a>
     <a href="#traffic" data-view="traffic">Traffic &amp; ads</a>
     <a href="#comps" data-view="comps">Comp review <span class="tabn" id="compTabN" hidden></span></a>
-    <a href="#studio" class="soon">Studio &amp; waitlists</a>
+    <a href="#studio" data-view="studio">Studio &amp; waitlists</a>
   </nav>
 </div></header>
 
@@ -163,8 +163,6 @@ td.num,th.num{text-align:right}
         <div class="tblwrap"><table><thead><tr><th>When</th><th class="hide-sm">Account</th><th>Product</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody id="recent"></tbody></table></div>
       </section>
 
-      <section class="card s12 soonbox" id="studio"><span class="tag">Next</span><h2>Studio &amp; waitlists</h2>
-        <ul><li id="wlLine">Studio and Apex waitlist signups</li><li>Studio testing status</li></ul></section>
     </div>
     </div>
 
@@ -173,6 +171,35 @@ td.num,th.num{text-align:right}
     <p class="cs" style="margin:4px 0 12px;font-size:13.5px">Suspicious comps are set aside automatically and don’t count toward prices until you decide. Everything here can be undone from History.</p>
     <div class="chips" id="chips" role="tablist" aria-label="Review queues"></div>
     <div id="queue" aria-live="polite"></div>
+    </div>
+
+    <div id="view-studio" hidden>
+    <div class="banner" id="sBanner" hidden></div>
+    <div class="kpis" id="sKpis"></div>
+    <div class="grid">
+      <section class="card s7" aria-labelledby="h-wl">
+        <h2 id="h-wl">Waitlist signups</h2><p class="cs">Last 30 days, by day</p>
+        <svg class="chart" id="wlChart" role="img" aria-label="Waitlist signups per day"></svg>
+        <div class="legend"><span><i style="background:#14B8A6"></i>Studio</span><span><i style="background:#60A5FA"></i>Apex</span></div>
+      </section>
+      <section class="card s5" aria-labelledby="h-wls">
+        <h2 id="h-wls">Lists</h2><p class="cs">Who's waiting, and for what</p>
+        <div id="wlLists"></div>
+      </section>
+      <section class="card s7" aria-labelledby="h-wlr">
+        <h2 id="h-wlr">Recent signups</h2><p class="cs">Latest 30 · emails masked</p>
+        <div class="chips" id="wlChips" role="tablist" aria-label="Filter by list"></div>
+        <div class="tblwrap"><table><thead><tr><th>When</th><th>Email</th><th>List</th><th class="hide-sm">From</th><th>Account</th></tr></thead><tbody id="wlRecent"></tbody></table></div>
+      </section>
+      <section class="card s5" aria-labelledby="h-ready">
+        <h2 id="h-ready">Launch readiness</h2><p class="cs">What has to be true before each list hears from you</p>
+        <div id="ready"></div>
+      </section>
+      <section class="card s12" aria-labelledby="h-sacc">
+        <h2 id="h-sacc">Studio accounts</h2><p class="cs" id="saccSub">Accounts with Studio access · emails masked</p>
+        <div class="tblwrap"><table><thead><tr><th>Account</th><th>Access</th><th>Last synced</th><th class="num">Records</th><th class="num">Photos</th><th class="num hide-sm">Storage</th></tr></thead><tbody id="sAccounts"></tbody></table></div>
+      </section>
+    </div>
     </div>
 
     <div id="view-traffic" hidden>
@@ -251,14 +278,15 @@ $('google').onclick = async () => {
   }
 };
 $('out').onclick = () => signOut(auth);
-$('refresh').onclick = () => view === 'traffic' ? loadTraffic(true) : view === 'comps' ? loadComps(true) : load(true);
-let view = 'overview', tLoaded = false, cLoaded = false;
+$('refresh').onclick = () => view === 'traffic' ? loadTraffic(true) : view === 'comps' ? loadComps(true) : view === 'studio' ? loadStudio(true) : load(true);
+let view = 'overview', tLoaded = false, cLoaded = false, sLoaded = false;
 function setView() {
-  view = location.hash === '#traffic' ? 'traffic' : location.hash === '#comps' ? 'comps' : 'overview';
+  view = location.hash === '#traffic' ? 'traffic' : location.hash === '#comps' ? 'comps' : location.hash === '#studio' ? 'studio' : 'overview';
   document.querySelectorAll('nav.tabs a[data-view]').forEach(a => a.toggleAttribute('aria-current', a.dataset.view === view));
-  $('view-overview').hidden = view !== 'overview'; $('view-traffic').hidden = view !== 'traffic'; $('view-comps').hidden = view !== 'comps';
+  $('view-overview').hidden = view !== 'overview'; $('view-traffic').hidden = view !== 'traffic'; $('view-comps').hidden = view !== 'comps'; $('view-studio').hidden = view !== 'studio';
   if (view === 'comps' && !cLoaded && !$('app').hidden) loadComps(false);
   if (view === 'traffic' && !tLoaded && !$('app').hidden) loadTraffic(false);
+  if (view === 'studio' && !sLoaded && !$('app').hidden) loadStudio(false);
 }
 addEventListener('hashchange', setView);
 
@@ -352,11 +380,10 @@ function render(d) {
     <td><span class="st ${esc(p.status)}">${esc(p.status)}</span></td></tr>`).join('')
     : '<tr><td colspan="5" class="empty">No payments yet.</td></tr>';
 
-  const w = d.waitlists;
-  if (w) $('wlLine').textContent = `Waitlists right now: Studio ${nf.format(w.studio || 0)}, Apex ${nf.format(w.apex || 0)}. Signups over time coming next.`;
+  if (sFallback && !$('view-studio').hidden) renderStudio(null);
 }
 
-let last = null, tLast = null; addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz = setTimeout(() => { if (last) render(last); if (tLast) renderTraffic(tLast); if (cData && !$('view-comps').hidden) document.querySelectorAll('svg.dist').forEach(drawDist); }, 150); });
+let last = null, tLast = null; addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz = setTimeout(() => { if (last) render(last); if (tLast) renderTraffic(tLast); if (sLast || sFallback) renderStudio(sLast); if (cData && !$('view-comps').hidden) document.querySelectorAll('svg.dist').forEach(drawDist); }, 150); });
 function row(l, r, cls = '') { return `<div class="row"><span class="l">${l}</span><span class="r ${cls}">${r}</span></div>`; }
 
 function bars(svg, pts, isMoney) {
@@ -458,6 +485,95 @@ function stacked(svg, pts) {
   svg.innerHTML = out;
 }
 
+
+// ---------- Studio & waitlists ----------
+let sLast = null, sFallback = false, wlFilter = 'all';
+const LISTS = [['studio', 'Studio', '#14B8A6', 'Sellers: live show companion'], ['apex', 'Apex', '#60A5FA', 'Buyers: top plan']];
+const SRC = { home: 'Homepage', pricing: 'Pricing page', account: 'Account page', studio: 'Studio site' };
+const ago = t => { if (!t) return '—'; const m = (Date.now() - new Date(t)) / 6e4; return m < 1 ? 'just now' : m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : m < 43200 ? `${Math.round(m / 1440)} d ago` : new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+const bytes = b => !b ? '–' : b < 1048576 ? `${Math.max(1, Math.round(b / 1024))} KB` : b < 1073741824 ? `${(b / 1048576).toFixed(1)} MB` : `${(b / 1073741824).toFixed(2)} GB`;
+async function loadStudio(force) {
+  sLoaded = true; $('sBanner').hidden = true;
+  $('refresh').disabled = true; $('refresh').textContent = 'Loading…';
+  try { const { data } = await httpsCallable(fns, 'adminWaitlists')({ force: !!force }); sFallback = false; renderStudio(data || {}); }
+  catch (e) {
+    sFallback = true; renderStudio(null);
+    if (!(e.code === 'functions/not-found' || e.code === 'not-found')) { const b = $('sBanner'); b.className = 'banner err'; b.hidden = false; b.textContent = 'Couldn’t load the waitlists. Try Refresh.'; }
+  } finally { $('refresh').disabled = false; $('refresh').textContent = 'Refresh'; }
+}
+function renderStudio(d) {
+  if (d) sLast = d;
+  const fb = !d, w = (d && d.waitlists) || {}, st = (d && d.studio) || {}, rd = (d && d.readiness) || {};
+  const tot = (last && last.waitlists) || {};
+  const L = k => w[k] || (fb ? { total: tot[k] } : {});
+  if (fb) { const b = $('sBanner'); b.className = 'banner'; b.hidden = false; b.textContent = 'Showing totals only. Signups over time, recent signups and Studio accounts appear once the backend ships adminWaitlists.'; }
+  const s = L('studio'), a = L('apex'), acc = st.access || {};
+  const n = v => v == null ? '–' : nf.format(v);
+  const kp = [
+    ['Studio waitlist', n(s.total), s.new7 != null ? `<b>+${nf.format(s.new7)}</b> this week` : 'Homepage “Get notified”'],
+    ['Apex waitlist', n(a.total), a.new7 != null ? `<b>+${nf.format(a.new7)}</b> this week` : 'Pricing page'],
+    ['Joined · 30 days', s.new30 != null || a.new30 != null ? nf.format((s.new30 || 0) + (a.new30 || 0)) : '–', 'Both lists'],
+    ['With an account', s.withAccount != null || a.withAccount != null ? nf.format((s.withAccount || 0) + (a.withAccount || 0)) : '–', 'Signed up for SetShark too'],
+    ['Studio access', n(acc.total), acc.total != null ? `${nf.format(acc.paid || 0)} paid · ${nf.format(acc.comped || 0)} comped` : 'Accounts that can use Studio'],
+    ['Studio active · 7d', n(st.active7), 'Synced in the last week']
+  ];
+  $('sKpis').innerHTML = kp.map(([k, v, x]) => `<div class="kpi"><div class="k">${k}</div><div class="kv">${v}</div><div class="d">${x}</div></div>`).join('');
+
+  const days = new Map();
+  for (const [k] of LISTS) for (const x of (w[k] || {}).daily || []) { const o = days.get(x.date) || { date: x.date, a: 0, b: 0 }; o[k === 'studio' ? 'a' : 'b'] += x.n || 0; days.set(x.date, o); }
+  pair($('wlChart'), [...days.values()].sort((p, q) => p.date < q.date ? -1 : 1), fb ? 'Appears once the backend ships adminWaitlists' : 'No signups in the last 30 days');
+
+  $('wlLists').innerHTML = LISTS.map(([k, name, col, what]) => {
+    const x = L(k), srcs = Object.entries(x.sources || {}).sort((p, q) => q[1] - p[1]);
+    return `<div class="plat"><h3><i style="width:10px;height:10px;border-radius:3px;background:${col}"></i>${name} <span style="color:var(--dim);font-weight:500;font-size:12.5px">· ${what}</span></h3><div class="pg">
+      <span><b>${n(x.total)}</b>waiting</span><span><b>${n(x.new7)}</b>this week</span><span><b>${n(x.withAccount)}</b>with account</span><span><b>${n(x.suppressed)}</b>won’t email</span></div>
+      ${srcs.length ? `<div class="mini" style="margin-top:6px">From: ${srcs.map(([s2, c]) => `${esc(SRC[s2] || s2)} ${nf.format(c)}`).join(' · ')}</div>` : ''}</div>`;
+  }).join('') + '<div class="mini" style="margin-top:8px">Joining only saves the email. Nobody is emailed yet. “Won’t email” are deleted accounts, which are never mailed.</div>';
+
+  const rec = [];
+  for (const [k, name] of LISTS) for (const r of (w[k] || {}).recent || []) rec.push({ ...r, list: k, listName: name });
+  rec.sort((p, q) => new Date(q.at) - new Date(p.at));
+  const cnt = k => rec.filter(r => k === 'all' || r.list === k).length;
+  $('wlChips').innerHTML = [['all', 'All'], ...LISTS.map(([k, nm]) => [k, nm])].map(([k, nm]) => `<button class="chip" type="button" role="tab" data-wl="${k}" aria-selected="${wlFilter === k}">${nm} <b class="${cnt(k) ? '' : 'z'}">${cnt(k)}</b></button>`).join('');
+  $('wlChips').querySelectorAll('[data-wl]').forEach(b => b.onclick = () => { wlFilter = b.dataset.wl; renderStudio(sLast); });
+  const rows = rec.filter(r => wlFilter === 'all' || r.list === wlFilter).slice(0, 30);
+  $('wlRecent').innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(ago(r.at))}</td><td>${esc(r.email || '—')}</td><td>${esc(r.listName)}</td><td class="hide-sm">${esc(SRC[r.source] || r.source || '—')}</td><td>${r.suppressed ? '<span class="st refunded">deleted</span>' : r.hasAccount ? `<span class="st active">${esc(r.plan === 'plus' ? 'SetShark+' : r.plan === 'apex' ? 'Apex' : 'Free')}</span>` : '<span class="st off">none</span>'}</td></tr>`).join('')
+    : `<tr><td colspan="5" class="empty">${fb ? 'Appears once the backend ships adminWaitlists.' : 'No signups yet.'}</td></tr>`;
+
+  const chk = (ok, label, note) => `<div class="row"><span class="l">${label}${note ? `<div class="mini" style="color:var(--dim)">${note}</div>` : ''}</span><span class="r">${ok == null ? '<span class="st off">unknown</span>' : ok ? '<span class="st active">done</span>' : '<span class="st trialing">to do</span>'}</span></div>`;
+  $('ready').innerHTML = `<div class="mini" style="font-weight:600;color:var(--ink);margin-bottom:2px">Studio</div><div class="rows">
+    ${chk(rd.studioProduct, 'Studio product and price in Stripe', 'Sets who gets Studio access when they pay')}
+    ${chk(rd.studioSite, 'Studio sign-up live on setshark.app', '“Get notified” becomes a buy button')}
+    ${chk(rd.mailer, 'Waitlist email set up', 'Skips deleted accounts automatically')}</div>
+    <div class="mini" style="font-weight:600;color:var(--ink);margin:12px 0 2px">Apex</div><div class="rows">
+    ${chk(rd.apexPrices, 'TCGplayer and Greysheet price sources', 'Licences confirmed and data flowing')}
+    ${chk(rd.apexProduct, 'Apex monthly and yearly prices in Stripe')}
+    ${chk(rd.mailer, 'Waitlist email set up')}</div>`;
+
+  const ac = st.accounts || [];
+  $('saccSub').textContent = acc.total != null ? `${nf.format(acc.total)} with access · ${nf.format(st.active7 || 0)} active this week · emails masked` : 'Accounts with Studio access · emails masked';
+  const lab = { paid: ['Paid', 'active'], comped: ['Comped', 'trialing'], owner: ['Owner', 'off'] };
+  $('sAccounts').innerHTML = ac.length ? ac.map(x => `<tr><td>${esc(x.email || '—')}</td><td><span class="st ${(lab[x.access] || ['', 'off'])[1]}">${esc((lab[x.access] || [x.access || '—'])[0])}</span></td><td>${esc(ago(x.lastSync))}</td><td class="num">${n(x.records)}</td><td class="num">${n(x.photos)}</td><td class="num hide-sm">${bytes(x.storageBytes)}</td></tr>`).join('')
+    : `<tr><td colspan="6" class="empty">${fb ? 'Appears once the backend ships adminWaitlists.' : 'No Studio accounts yet.'}</td></tr>`;
+}
+function pair(svg, pts, emptyMsg) {
+  const W = Math.max(280, Math.round(svg.getBoundingClientRect().width) || 600), H = 170, padL = 40, padB = 20, padT = 10;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  if (!pts.length || !pts.some(p => p.a || p.b)) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">${esc(emptyMsg)}</text>`; return; }
+  const max = Math.max(1, ...pts.map(p => p.a + p.b)), step = Math.max(1, niceStep(max)), top = Math.ceil(max / step) * step;
+  const iw = (W - padL - 6) / pts.length, ih = H - padB - padT, y = v => padT + ih - (v / top) * ih;
+  let out = '';
+  for (let v = 0; v <= top + 1e-9; v += step) out += `<line x1="${padL}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#1E2B47"/><text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end">${nf.format(v)}</text>`;
+  const every = Math.max(1, Math.ceil(pts.length / Math.max(2, Math.floor(W / 70))));
+  pts.forEach((p, i) => {
+    const x = padL + 3 + i * iw, bw = Math.max(2, iw * .7), tip = esc(`${p.date}: Studio ${p.a}, Apex ${p.b}`);
+    if (p.a) out += `<rect x="${x}" y="${y(p.a)}" width="${bw}" height="${y(0) - y(p.a)}" fill="#14B8A6"><title>${tip}</title></rect>`;
+    if (p.b) out += `<rect x="${x}" y="${y(p.a + p.b)}" width="${bw}" height="${y(p.a) - y(p.a + p.b)}" fill="#60A5FA"><title>${tip}</title></rect>`;
+    const lastI = i === pts.length - 1;
+    if ((i % every === 0 && pts.length - 1 - i >= every / 2) || lastI) out += `<text x="${lastI ? x + bw : x + bw / 2}" y="${H - 5}" text-anchor="${lastI ? 'end' : 'middle'}">${esc(fmtDay(p.date))}</text>`;
+  });
+  svg.innerHTML = out;
+}
 
 // ---------- Comp review ----------
 const KINDS = [
